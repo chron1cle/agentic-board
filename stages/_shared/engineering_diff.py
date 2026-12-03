@@ -3,21 +3,96 @@ import json
 import os
 from pathlib import Path
 import random
-import resource
 import subprocess
 import sys
 import tempfile
+
+try:
+    import resource
+except ImportError:
+    resource = None
+
+MEMORY_LIMIT = 768 << 20
+FILE_LIMIT = 32 << 20
+
+# Portable memory-cap wrapper used on macOS/Windows where kernel RLIMIT_AS either
+# does not exist (Windows) or breaks Python startup via virtual address reservations (macOS).
+_SHIM_RUNNER = """
+import os, runpy, sys, tracemalloc
+limit = int(sys.argv[1])
+script = sys.argv[2]
+sys.argv = [script]
+sys.path[0] = os.path.dirname(script)
+tracemalloc.start()
+code = 0
+try:
+    runpy.run_path(script, run_name="__main__")
+except SystemExit as exc:
+    code = exc.code if isinstance(exc.code, int) else (1 if exc.code else 0)
+peak = tracemalloc.get_traced_memory()[1]
+if sys.platform == "darwin":
+    try:
+        import resource
+        peak = max(peak, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    except Exception:
+        pass
+elif os.name == "nt":
+    try:
+        import ctypes
+        class PMC(ctypes.Structure):
+            _fields_ = [
+                ("cb", ctypes.c_uint32),
+                ("PageFaultCount", ctypes.c_uint32),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+        pmc = PMC()
+        pmc.cb = ctypes.sizeof(PMC)
+        k32 = ctypes.windll.kernel32
+        psapi = ctypes.windll.psapi
+        if psapi.GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb):
+            peak = max(peak, pmc.PeakWorkingSetSize)
+    except Exception:
+        pass
+if peak > limit:
+    sys.exit(137)
+sys.exit(code)
+""".strip()
 
 
 def rng():
     return random.Random(int(os.environ["BOARD_SEED"]))
 
 
+def _set_limit(key, maximum):
+    _, hard = resource.getrlimit(key)
+    limit = maximum if hard == resource.RLIM_INFINITY else min(hard, maximum)
+    resource.setrlimit(key, (limit, limit))
+
+
 def limits():
-    for key, maximum in [(resource.RLIMIT_AS, 768 << 20), (resource.RLIMIT_FSIZE, 32 << 20)]:
-        _, hard = resource.getrlimit(key)
-        limit = maximum if hard == resource.RLIM_INFINITY else min(hard, maximum)
-        resource.setrlimit(key, (limit, limit))
+    if resource is None:
+        return
+    if sys.platform.startswith("linux"):
+        _set_limit(resource.RLIMIT_AS, MEMORY_LIMIT)
+    _set_limit(resource.RLIMIT_FSIZE, FILE_LIMIT)
+
+
+def _candidate_command(script_path, *, use_shim=None):
+    resolved = str(Path(script_path).resolve())
+    if use_shim is None:
+        use_shim = not sys.platform.startswith("linux")
+    if use_shim:
+        cmd = [sys.executable, "-E", "-s", "-B", "-c", _SHIM_RUNNER, str(MEMORY_LIMIT), resolved]
+        preexec = limits if (resource is not None and os.name != "nt") else None
+        return cmd, preexec, 40
+    return [sys.executable, "-E", "-s", "-B", resolved], limits, 20
 
 
 def emit(name, ok, detail="", evidence=""):
@@ -46,15 +121,16 @@ def mismatch(data, actual, expected):
 
 def batch(script, cases):
     raw = "".join(json.dumps(data) + "\n" for _, data, _ in cases).encode()
-    env = {k: v for k, v in os.environ.items() if k != "BOARD_SEED"}
+    env = {k: v for k, v in os.environ.items() if k not in {"BOARD_SEED", "BOARD_STAGES_DIR"}}
+    cmd, preexec, timeout_s = _candidate_command(script)
+    run_kwargs = dict(input=raw, stderr=subprocess.DEVNULL, env=env, timeout=timeout_s)
+    if preexec is not None:
+        run_kwargs["preexec_fn"] = preexec
     with tempfile.TemporaryFile() as output:
         try:
-            result = subprocess.run(
-                [sys.executable, "-E", "-s", "-B", str(Path(script).resolve())], input=raw,
-                stdout=output, stderr=subprocess.DEVNULL, env=env, timeout=20, preexec_fn=limits,
-            )
+            result = subprocess.run(cmd, stdout=output, **run_kwargs)
         except subprocess.TimeoutExpired:
-            emit("candidate-runtime", False, "program exceeded the 20-second grading budget")
+            emit("candidate-runtime", False, f"program exceeded the {timeout_s}-second grading budget")
             return
         if result.returncode:
             emit("candidate-runtime", False, f"program exited {result.returncode}")

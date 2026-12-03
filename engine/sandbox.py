@@ -23,6 +23,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher, unified_diff
@@ -154,25 +155,35 @@ class Sandbox:
         ).hexdigest()[:16]
 
     # -- execution ---------------------------------------------------------
-    def env(self) -> dict[str, str]:
+    def env(self, extra_env: dict[str, str] | None = None) -> dict[str, str]:
         env = {k: v for k, v in os.environ.items()
                if not any(h in k.upper() for h in SECRET_ENV_HINTS)}
         env.update(PINNED_ENV)
         env["PATH"] = os.environ.get("PATH", "/usr/bin:/bin")
         env["HOME"] = str(self.root)
+        if os.name == "nt":
+            env["USERPROFILE"] = str(self.root)
+        if extra_env:
+            env.update(extra_env)
         return env
 
-    def run(self, cmd: str, cwd: Path | None = None, timeout: int = 120) -> CommandResult:
+    def run(self, cmd: str | list[str], cwd: Path | None = None, timeout: int = 120,
+            extra_env: dict[str, str] | None = None) -> CommandResult:
         started = time.monotonic()
+        use_shell = isinstance(cmd, str)
+        exec_cmd = cmd
+        if use_shell and os.name == "nt" and cmd.startswith("python3 ") and shutil.which("python3") is None:
+            exec_cmd = f'"{sys.executable}" ' + cmd[len("python3 "):]
+        display = cmd if isinstance(cmd, str) else " ".join(str(part) for part in cmd)
         try:
             proc = subprocess.run(
-                cmd, shell=True, cwd=str(cwd or self.workspace), env=self.env(),
+                exec_cmd, shell=use_shell, cwd=str(cwd or self.workspace), env=self.env(extra_env),
                 capture_output=True, text=True, errors="replace", timeout=timeout,
             )
-            result = CommandResult(cmd, proc.returncode, proc.stdout, proc.stderr,
+            result = CommandResult(display, proc.returncode, proc.stdout, proc.stderr,
                                    time.monotonic() - started)
         except subprocess.TimeoutExpired as exc:
-            result = CommandResult(cmd, 124,
+            result = CommandResult(display, 124,
                                    (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or ""),
                                    (exc.stderr or b"").decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or ""),
                                    time.monotonic() - started, timed_out=True)

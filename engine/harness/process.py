@@ -14,7 +14,104 @@ from .base import HarnessAdapter, HarnessRequest, HarnessResult, elapsed
 from .profile import attempt_environment
 
 
+def _kill_windows_tree(pid: int) -> None:
+    try:
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(pid)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def _attach_windows_job(process):
+    """Best-effort Job Object so descendants terminate automatically if the engine exits."""
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        job = k32.CreateJobObjectW(None, None)
+        if not job:
+            return None
+
+        class IO_COUNTERS(ctypes.Structure):
+            _fields_ = [(n, ctypes.c_uint64) for n in (
+                "ReadOperationCount", "WriteOperationCount", "OtherOperationCount",
+                "ReadTransferCount", "WriteTransferCount", "OtherTransferCount",
+            )]
+
+        class BASIC_LIMIT(ctypes.Structure):
+            _fields_ = [
+                ("PerProcessUserTimeLimit", ctypes.c_int64),
+                ("PerJobUserTimeLimit", ctypes.c_int64),
+                ("LimitFlags", ctypes.c_uint32),
+                ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t),
+                ("ActiveProcessLimit", ctypes.c_uint32),
+                ("Affinity", ctypes.c_size_t),
+                ("PriorityClass", ctypes.c_uint32),
+                ("SchedulingClass", ctypes.c_uint32),
+            ]
+
+        class EXTENDED_LIMIT(ctypes.Structure):
+            _fields_ = [
+                ("BasicLimitInformation", BASIC_LIMIT),
+                ("IoInfo", IO_COUNTERS),
+                ("ProcessMemoryLimit", ctypes.c_size_t),
+                ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                ("PeakJobMemoryUsed", ctypes.c_size_t),
+            ]
+
+        info = EXTENDED_LIMIT()
+        info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))
+        k32.AssignProcessToJobObject(job, int(process._handle))
+        return job
+    except Exception:
+        return None
+
+
+def _execute_windows(argv, workspace, timeout, *, stdin=None, env=None):
+    started = time.monotonic()
+    job = None
+    try:
+        flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        with subprocess.Popen(
+            argv,
+            cwd=workspace, env=env, creationflags=flags,
+            stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace",
+        ) as process:
+            job = _attach_windows_job(process)
+            timed_out = False
+            try:
+                stdout, stderr = process.communicate(stdin, timeout=timeout)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                _kill_windows_tree(process.pid)
+                process.kill()
+                stdout, stderr = process.communicate()
+            return HarnessResult(
+                exit_code=124 if timed_out else process.returncode,
+                seconds=elapsed(started), raw=stdout, timed_out=timed_out, tokens_reported=False,
+                error=stderr.strip()[:500] if process.returncode else "",
+            )
+    except OSError as exc:
+        return HarnessResult(exit_code=127, seconds=elapsed(started),
+                             error=f"could not start harness: {exc}")
+    finally:
+        if job:
+            try:
+                import ctypes
+                ctypes.windll.kernel32.CloseHandle(job)
+            except Exception:
+                pass
+
+
 def execute(argv, workspace, timeout, *, stdin=None, env=None, profile=None):
+    if os.name == "nt":
+        return _execute_windows(argv, workspace, timeout, stdin=stdin, env=env)
     started = time.monotonic()
     try:
         read_fd, write_fd = os.pipe()

@@ -41,6 +41,6 @@ with TemporaryDirectory() as tmp:
                 wanted = packed(after) if expected_code == 0 else (old if existing else None)
                 emit(f"batch-{i}-existing-{existing}-cut-{stop}",
                      result.returncode == expected_code and not result.stdout
-                     and (dest.read_bytes() if dest.is_file() else None) == wanted
+                     and (dest.read_bytes().replace(b"\r\n", b"\n") if dest.is_file() else None) == wanted
                      and (not existing or old_link.read_bytes() == old)
                      and source.read_bytes() == source_bytes and plan.read_bytes() == batch_bytes)

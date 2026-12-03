@@ -15,6 +15,7 @@ import json
 import re
 import shlex
 import shutil
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,6 +24,7 @@ from .sandbox import Sandbox, normalize_text
 
 MAX_DETAIL = 600
 MAX_EVIDENCE = 2000
+STAGES_ROOT = Path(__file__).resolve().parents[1] / "stages"
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -235,14 +237,17 @@ class Script(Oracle):
 
     def run(self, box: Sandbox) -> list[Check]:
         entry = self.config["entry"]
-        # Resolved and quoted: cwd is the workspace, and a checker path with a
-        # space must not become two arguments.
         oracle_dir = Path(box.oracle_dir).resolve()
+        interp = self.config.get("interpreter", "python3")
+        executable = sys.executable if interp == "python3" else interp
+        extra_env = {"BOARD_STAGES_DIR": str(STAGES_ROOT)}
+        if box.oracle_seed is not None:
+            extra_env["BOARD_SEED"] = str(box.oracle_seed)
         res = box.run(
-            (f"BOARD_SEED={box.oracle_seed} " if box.oracle_seed is not None else "")
-            + f"{self.config.get('interpreter', 'python3')} {shlex.quote(str(oracle_dir / entry))}",
+            [executable, str(oracle_dir / entry)],
             cwd=box.workspace,
             timeout=int(self.config.get("timeout_s", 180)),
+            extra_env=extra_env,
         )
         return parse_script_output(res, self.reveal, entry,
                                    full_evidence=self.config.get("reveal_full_evidence", False))

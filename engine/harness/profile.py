@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -15,7 +16,10 @@ def link_files(source, destination, names):
         if original.is_file():
             target = destination / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.symlink_to(original.resolve())
+            try:
+                target.symlink_to(original.resolve())
+            except OSError:
+                shutil.copy2(original.resolve(), target)
 
 
 @contextmanager
@@ -32,6 +36,7 @@ def attempt_environment(harness):
         env = {
             **source,
             "HOME": str(private_home),
+            **({"USERPROFILE": str(private_home)} if os.name == "nt" else {}),
             "XDG_CONFIG_HOME": str(root / "config"),
             "XDG_CACHE_HOME": str(root / "cache"),
             "XDG_RUNTIME_DIR": str(root / "runtime"),

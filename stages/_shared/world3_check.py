@@ -17,7 +17,7 @@ def emit(name, passed, detail=""):
 
 
 def run(script, *args, input_data=b"", cwd=None):
-    env = {key: value for key, value in os.environ.items() if key != "BOARD_SEED"}
+    env = {key: value for key, value in os.environ.items() if key not in {"BOARD_SEED", "BOARD_STAGES_DIR"}}
     try:
         return subprocess.run(
             [sys.executable, "-E", "-s", "-B", str(Path(script).resolve()), *args],

@@ -24,11 +24,12 @@ def main():
 
     failures = 0
     for fixture in FIXTURES:
-        expected = (fixture.with_suffix(".csv")).read_text()
+        expected = (fixture.with_suffix(".csv")).read_text(encoding="utf-8")
         try:
-            proc = subprocess.run([sys.executable, "sessionize.py"], stdin=open(fixture),
-                                  capture_output=True, text=True, timeout=60,
-                                  cwd=str(Path.cwd()))
+            with fixture.open(encoding="utf-8") as handle:
+                proc = subprocess.run([sys.executable, "sessionize.py"], stdin=handle,
+                                      capture_output=True, text=True, timeout=60,
+                                      cwd=str(Path.cwd()))
         except subprocess.TimeoutExpired:
             emit(f"fixture:{fixture.stem}", False, "tool did not finish within 60s")
             failures += 1

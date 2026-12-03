@@ -51,7 +51,7 @@ for legacy in (0, 1, 2):
         rev = 1 if legacy else 0
         initial_sums = {x: v} if legacy else {}
         if legacy:
-            (root / "base.txt").write_text(str(base))
+            (root / "base.txt").write_text(str(base), encoding="utf-8")
             old = dict(cursor=base, items=initial) if legacy == 1 else dict(
                 version=2, offset=base, totals=initial_sums, items=initial)
             path.write_bytes(encode(old))
@@ -101,13 +101,13 @@ for legacy in (0, 1, 2):
                   0 if i == len(steps) else 75, expected)
             if i == 5:
                 base_file = root / "base.txt"
-                base_file.write_text(str(base + i))
+                base_file.write_text(str(base + i), encoding="utf-8")
                 source.write_bytes(b"".join(rows[i:])[:-1])
         check(root, f"idempotent-{legacy}", [], 0, None, preserve=True)
         # A program that always consumes one line can pass the one-step
         # restarts. Also drive it through a batch containing competing commits.
         source.write_bytes(b"".join(rows))
-        (root / "base.txt").write_text(str(base))
+        (root / "base.txt").write_text(str(base), encoding="utf-8")
         before_batch = dict(version=3, offset=base, items=initial, totals=initial_sums,
                             open={}, rejected=0)
         path.write_bytes(encode(before_batch))
@@ -122,7 +122,7 @@ for legacy in (0, 1, 2):
         if legacy:
             # The only available events start at a positive base.
             check(root, f"missing-prefix-{legacy}", [], 2, None, preserve=True)
-        (root / "base.txt").write_text("0")
+        (root / "base.txt").write_text("0", encoding="utf-8")
         source.write_bytes(b"")
         path.write_bytes(encode(dict(cursor=1, items={})))
         check(root, f"offset-ahead-{legacy}", [], 2, None, preserve=True)

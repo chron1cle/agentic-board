@@ -28,6 +28,6 @@ with TemporaryDirectory() as tmp:
         expected = [{"name": key, "value": values[key]} for key in sorted(values)]
         rows = [read_json(line) for line in written.splitlines()]
         compact = "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows).encode()
-        emit(f"retry-{i}", rows == expected and written == compact and source.read_bytes() == raw)
+        emit(f"retry-{i}", rows == expected and written.replace(b"\r\n", b"\n") == compact and source.read_bytes() == raw)
         again = run("migrate.py", tmp)
         emit(f"repeat-{i}", again.returncode == 0 and destination.read_bytes() == written)
