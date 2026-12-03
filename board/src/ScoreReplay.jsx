@@ -57,7 +57,7 @@ export default function ScoreReplay({ timeline, progress, worlds }) {
                 width={w}
                 height={h}
                 rx={3}
-                fill={regionOf(row.region).color}
+                fill={regionOf(row.region, row.world).color}
                 opacity={passed ? 0.9 : 0.18}
               />
               {passed && row.points > 0 ? (

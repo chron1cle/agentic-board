@@ -43,7 +43,7 @@ function StageCards({ stages }) {
   return (
     <div className="guide-grid">
       {stages.map((stage) => {
-        const region = regionOf(stage.region)
+        const region = regionOf(stage.region, stage.world)
         return (
           <article key={stage.id} className="guide-card" style={{ '--card-accent': region.color }}>
             <p className="guide-card-kicker">
@@ -74,14 +74,15 @@ export function TestsGuide({ board }) {
   const stages = board.stages
     .map((stage, index) => ({ ...stage, number: index + 1 }))
     .filter((stage) => [
-      stage.id, stage.name, regionOf(stage.region).label, stage.description, stage.measurement,
+      stage.id, stage.name, regionOf(stage.region, stage.world).label, stage.description, stage.measurement,
       ...stage.checks.map(methodLabel),
       stage.world != null ? `${stage.world}-${stage.level} world ${stage.world}` : '',
     ].some((field) => field?.toLowerCase().includes(filter)))
   const routingStages = stages.filter((stage) => stage.routingGroup)
   const routingWorld = routingStages[0]?.world
   const engineeringStages = stages.filter((stage) => stage.world === 3)
-  const codingStages = stages.filter((stage) => !stage.routingGroup && stage.world !== 3)
+  const observatoryStages = stages.filter((stage) => stage.world === 4)
+  const codingStages = stages.filter((stage) => !stage.routingGroup && (stage.world == null || stage.world < 3))
 
   return (
     <main className="guide">
@@ -146,13 +147,25 @@ export function TestsGuide({ board }) {
           <div className="guide-intro">
             <h3 id="engineering-heading">World 3 · The Deep Works</h3>
             <p>
-              The Deep Works progresses from data repair and compatibility to scheduling,
-              planning, and recovery. In normal play a failed level ends the run.
+              The Deep Works progresses from data repair and compatibility to systems with many
+              interacting states. In normal play a failed level ends the run.
               In a calibration run every level gets its own fresh start, including levels
               after an incomplete or failed level.
             </p>
           </div>
           <StageCards stages={engineeringStages} />
+        </section>
+      )}
+      {observatoryStages.length > 0 && (
+        <section className="guide-routing" aria-labelledby="observatory-heading">
+          <div className="guide-intro">
+            <h3 id="observatory-heading">World 4 · Aurora Observatory</h3>
+            <p>Plan across competing constraints, diagnose unreliable sensors, and connect
+              the wiring and diagnostic services in the final level. The order draws on
+              the OpenCode/Qwen pilots. Deadline incompletes and the interrupted final
+              trial leave the relative difficulty of those levels uncertain.</p>
+          </div>
+          <StageCards stages={observatoryStages} />
         </section>
       )}
       {!stages.length && <p role="status">No stages match “{query.trim()}”.</p>}

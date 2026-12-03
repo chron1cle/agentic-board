@@ -17,8 +17,19 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual([row["id"] for row in stages], [stage.id for stage in self.board.stages])
         self.assertTrue(all(row["description"] and row["measurement"] for row in stages))
         self.assertEqual([(row["world"], row["level"]) for row in stages],
-                         [(world, level) for world in (1, 2, 3) for level in range(1, 11)])
+                         [(world, level) for world, size in enumerate((10, 10, 10, 7), 1)
+                          for level in range(1, size + 1)])
         self.assertEqual({row["id"] for row in self.catalog["connectors"]}, set(REGISTRY))
+
+    def test_combined_board_includes_each_release_and_pilot_task_once(self):
+        def stage_ids(board):
+            return [stage.id for stage in board.stages]
+
+        previous = stage_ids(load_board(DEFAULT_BOARD.with_name("v4.yaml")))
+        pilot = stage_ids(load_board(DEFAULT_BOARD.with_name("v5-pilot.yaml")))
+        current = stage_ids(self.board)
+        self.assertCountEqual(current, set(previous) | set(pilot))
+        self.assertEqual(current[:20], previous[:20])
 
     def test_routing_tests_have_distinct_explanations_in_three_groups(self):
         routing = [row for row in self.catalog["board"]["stages"] if row["routingGroup"]]

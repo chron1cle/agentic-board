@@ -26,46 +26,74 @@ export default function WorldViewer({ board, reducedMotion }) {
   return (
     <main className="world-viewer">
       <header className="world-viewer-toolbar">
-        <h2>Explore the worlds</h2>
+        <h2>Explore the Worlds</h2>
         <div className="world-viewer-options" role="group" aria-label="Choose a world">
           {[...worlds.keys()].map((number) => (
-            <button key={number} aria-pressed={number === world} className={number === world ? 'on' : ''}
-              onClick={() => { setSelectedWorld(number); setFocused(null) }}>
+            <button
+              key={number}
+              type="button"
+              aria-pressed={number === world}
+              className={`glass-btn ${number === world ? 'active' : ''}`}
+              onClick={() => { setSelectedWorld(number); setFocused(null) }}
+            >
               World {number}
             </button>
           ))}
         </div>
       </header>
       <div className="stage-area">
-        <div className="canvas-wrap" style={{ '--sky-top': theme.sky[0], '--sky-bottom': theme.sky[1] }}>
-          <Canvas key={world} camera={{ fov: 55 }} dpr={[1, 2]} aria-label={`3D view of World ${world}`}>
-            <Scene timeline={stages} preview overview={focused == null} frame={{ index: focused ?? 0, phase: 1 }}
-              reducedMotion={reducedMotion} onSelect={setFocused} />
+        <div
+          className="canvas-wrap"
+          style={{
+            '--sky-top': theme.sky[0],
+            '--sky-bottom': theme.sky[1],
+            '--sky-horizon': theme.horizon || '#b85c87',
+            '--sky-valley': theme.valley || '#352473',
+          }}
+        >
+          <Canvas key={world} camera={{ fov: 46 }} dpr={[1, 2]} aria-label={`3D view of World ${world}`}>
+            <Scene
+              timeline={stages}
+              preview
+              overview={focused == null}
+              frame={{ index: focused ?? 0, phase: 1, arrived: true, resolved: false, attempting: false, attempts: [] }}
+              reducedMotion={reducedMotion}
+              onSelect={setFocused}
+            />
           </Canvas>
-          <div className="board-caption" style={{ '--region-color': theme.accent || '#e4c994' }}>
-            <span>World {world}</span>
+          <div className="board-caption" style={{ '--region-color': theme.accent || '#ffd876' }}>
+            <span>{theme.label || `World ${world}`}</span>
             <b>{current ? `${levelLabel(current)} · ${current.name}` : `${stages.length} levels`}</b>
           </div>
         </div>
         <aside className="hud world-sidebar">
-          <button className={focused == null ? 'on' : ''} aria-pressed={focused == null}
-            onClick={() => setFocused(null)}>
+          <button
+            type="button"
+            className={`glass-btn ${focused == null ? 'active' : ''}`}
+            aria-pressed={focused == null}
+            onClick={() => setFocused(null)}
+          >
             Show whole world
           </button>
           <p className="muted">Drag to orbit, scroll to zoom, or pick a level to inspect it.</p>
           {current && (
             <div className="now">
               <b>{current.name}</b>
-              <span className="region">{regionOf(current.region).label}</span>
+              <span className="region">{regionOf(current.region, current.world).label}</span>
               {current.description && <span>{current.description}</span>}
+              {current.measurement && <span className="muted">{current.measurement}</span>}
             </div>
           )}
           <ol className="spine">
             {stages.map((stage, index) => (
               <li key={stage.id}>
-                <button className={`stage-link ${focused === index ? 'focus' : ''}`}
-                  aria-current={focused === index ? 'step' : undefined} onClick={() => setFocused(index)}>
-                  <i style={{ background: theme.accent || regionOf(stage.region).color }} />
+                <button
+                  type="button"
+                  className={`stage-link ${focused === index ? 'focus' : ''}`}
+                  aria-current={focused === index ? 'step' : undefined}
+                  onClick={() => setFocused(index)}
+                >
+                  <i style={{ background: regionOf(stage.region, stage.world).color }} />
                   <span>{levelLabel(stage)} · {stage.name}</span>
                 </button>
               </li>

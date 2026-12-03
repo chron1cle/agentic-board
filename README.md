@@ -16,8 +16,8 @@ it finishes, the engine calls the stage oracle to check the output. Pass, and it
 Fail, and it gets a terse error report and another attempt, from a pristine workspace
 every time. Three failures on one stage ends the run, and the highest stage cleared
 becomes its level. World 1 progresses from single-file edits to multi-module
-migration and test design. World 2 adds a routing rule at each level. World 3
-uses independent engineering challenges with seeded checks.
+migration and test design. World 2 adds a routing rule at each level. Worlds 3 and 4
+progress from compatibility repairs to optimization, diagnosis, and systems integration.
 
 ## Headline metrics
 
@@ -34,8 +34,9 @@ were no eligible retries.
 
 ## The board
 
-Board v4 has three worlds of ten levels. Level 1 opens each world and level 10
-is its intended hardest test. A stage ID identifies a task across releases.
+Board v5 combines all 30 tasks from v4 with the seven new tasks from v5-pilot.
+Worlds 1–3 have ten levels each. World 4 has seven. Each world opens with its
+intended easiest level and ends with its hardest. A stage ID identifies a task across releases.
 Its world and level number come from the selected board version. `python3 -m engine validate` lists all stages.
 
 | # | Stage | Tier | Region | What it tests | Base |
@@ -78,21 +79,21 @@ Each level compares the submitted JSON Lines program with an independent
 reference on seeded graphs, targeted rule checks, and cases exercising every
 switch. The exponential growth is a property of the test instances. Model pass
 rates still need calibration. The World 2 pilot cleared all ten on its first
-try, so v4 retains the cumulative rule order as its complexity ranking.
+try, so v5 retains the cumulative rule order as its complexity ranking.
 
 Base points are `100 × (1 + 0.5 × (tier − 1))`. Clear multipliers are 1.2, 0.75,
 and 0.50 for attempts one through three, with penalties for exceeding the
 tool budget. A task keeps its tier and raw value when it moves to a new level
-position. A perfect v4 run earns 10,740 points.
+position. A perfect v5 run earns 13,680 raw points.
 
-The opening level is **1-1**, the Summit begins at **2-1**, and the Deep Works
-begins at **3-1**. Each world reports a **score out of 100**. Each stage contributes
+The opening level is **1-1**, the Summit begins at **2-1**, the Deep Works
+begins at **3-1**, and the Aurora Observatory opens at **4-1**. Each world reports a **score out of 100**. Each stage contributes
 its earned points divided by its own first-try maximum, and the world score
-averages those shares across its ten levels. For a run ended by ordinary failures, failed and unreached stages
+averages those shares across all levels in that world. For a run ended by ordinary failures, failed and unreached stages
 contribute zero. When the test clock interrupts a run, earned raw points and
 completed world scores remain visible. The interrupted world has no final
 score and later worlds are marked unplayed. For example, five first-try clears at full points earn 50/100
-in either half. The original tier-weighted points remain available in the replay.
+in a ten-level world. In the seven-level World 4, each full-credit clear is worth one seventh of the score. The original tier-weighted points remain available in the replay.
 
 Every stage ships two **controls**: a `fixed` workspace that must pass the oracle and
 an `empty` one that must fail it. A stage whose oracle accepts nothing is not a stage,
@@ -120,26 +121,38 @@ from one trial per level. A timeout also depends on the harness and hardware.
 | 3-5 | Revision Almanac | Answer historical queries across revisions, deletions, and UTC day changes at scale. |
 | 3-6 | Transfer Press | Resolve simultaneous rename cycles and publish atomically after validating every batch. |
 | 3-7 | Narrow Channel | Parse a fragmented binary stream under backpressure and a memory limit. |
-| 3-8 | Shift Exchange | Pause and resume multi-worker jobs across staffing changes, cancellations, and long idle periods. |
-| 3-9 | Portfolio Engine | Find an exact optimum under two shared budgets, interacting item values, and tie rules. |
-| 3-10 | Commit Furnace | Recover interleaved transactions across restarts, stale writes, and partial or compacted logs. |
+| 3-8 | The Branching Loom | Check sensor relationships across thousands of branching wiring revisions. |
+| 3-9 | Shift Exchange | Pause and resume multi-worker jobs across staffing changes, cancellations, and long idle periods. |
+| 3-10 | The Diagnostic Console | Choose a diagnostic policy that minimizes worst-case cost even when a probe changes the device. |
 
-The v4 order is provisional. Compare independent first-try and eventual clear
-rates on matching seeds across weak, medium, and strong models. Use more seeds
-when neighboring levels are tied. Record budget exhaustion separately from
-incorrect solutions. The design target is about five independent clears in
-World 3 for the OpenCode/Qwen 120B baseline. A stage cleared on a retry counts
-as one clear but earns fewer game points.
+### World 4 · Aurora Observatory
 
-On seed 1, the same OpenCode default cleared all ten v4 levels. It cleared
-nine on the first attempt, including the exact portfolio planner. Journal
-recovery passed on the second attempt. The result exceeded the five-clear
-target and prompted a separate pilot of harder tasks. Both pilots used one
-independent trial per level with the standard clock and retries.
+| Level | Task | What the agent must do | OpenCode/Qwen on seed 1 |
+| --- | --- | --- | --- |
+| 4-1 | The Branch Archive | Answer date-range queries as branches diverge and price changes revalue earlier transactions. | First-try clear |
+| 4-2 | Portfolio Engine | Optimize a portfolio under two budgets with interacting item values and exact tie rules. | First-try clear |
+| 4-3 | Commit Furnace | Recover interleaved transactions across restarts, stale writes, and partial journals. | Second-try clear |
+| 4-4 | The Calibration Vault | Infer sensor readings when a loop can fix a value or contradict an entire branch. | Incomplete at deadline |
+| 4-5 | The Blind Observatory | Guarantee a safe diagnosis with noisy signals and hidden test costs. | Incomplete at deadline |
+| 4-6 | The Assembly Exchange | Count all optimal assembly plans and identify the parts every winner uses. | Incomplete at deadline |
+| 4-7 | The Commissioning Station | Combine versioned sensor wiring and diagnostic planning when a wiring fault can disable a probe. | Infrastructure interruption, ungraded |
+
+These observations come from independent trials on the earlier boards. Qwen
+cleared all ten v4 engineering tasks, nine on the first try. On the seven-task
+v5 pilot it recorded three first-try clears, three deadline incompletes, and one
+infrastructure interruption. Two of those first-try clears now close out the
+upper part of World 3. World 4 brings the other five pilot tasks together with
+the v4 portfolio and recovery tasks.
+
+The order is provisional. First-try and retry outcomes inform the placement
+of cleared tasks. Where outcomes tie or a trial has no verdict, ordering also
+considers the task requirements. The final station combines skills introduced
+earlier in both worlds. One seed and one harness/model pairing cannot establish
+a universal difficulty order or a measured pass rate for the new world.
 
 ```bash
-python3 -m engine run --harness opencode --world 3
-python3 -m engine calibrate --harness opencode --world 3 --seed 1 --seed 37
+python3 -m engine run --harness opencode --world 4
+python3 -m engine calibrate --harness opencode --world 4 --seed 1 --seed 37
 ```
 
 Normal play stops when a level exhausts its attempts. Calibration starts each
@@ -215,7 +228,7 @@ you blame a model: *is this board completable at all?*
 
 ```bash
 python3 -m engine run --harness solve --run-id reference
-# stages cleared 30 / 30, points 10740.0, first-try rate 100%
+# stages cleared 37 / 37, points 13680.0, first-try rate 100%
 ```
 
 CI uses this run to verify a complete playthrough. It is also the cheapest way to get a full board to look at in the viewer.
@@ -282,12 +295,12 @@ Useful flags:
 
 | Flag | Meaning |
 | --- | --- |
-| `--board boards/v1.yaml` | play the original ten-stage board. The default is `boards/v4.yaml`. |
+| `--board boards/v1.yaml` | play the original ten-stage board. The default is `boards/v5.yaml`. |
 | `--limit N` | play only the first N stages — good for a cheap calibration run |
 | `--harness-bin PATH` | override the executable for an adapter. Required for `command`. |
 | `--only s006-sessionizer` | one stage, for authoring or debugging |
-| `--world 1`, `--world 2`, or `--world 3` | run one world independently. The equivalent stage ranges are `--segment 1-10`, `--segment 11-20`, and `--segment 21-30`. |
-| `--seed N` | selects hidden routing and engineering cases in Worlds 2 and 3. World 1 fixtures are static. |
+| `--world 1` through `--world 4` | run one world independently. The equivalent stage ranges are `--segment 1-10`, `--segment 11-20`, `--segment 21-30`, and `--segment 31-37`. |
+| `--seed N` | selects hidden routing and engineering cases in Worlds 2–4. World 1 fixtures are static. |
 | `--out DIR` | where runs land (default `runs/`) |
 | `--quiet` | just the summary, no live event stream |
 
@@ -376,7 +389,8 @@ In the app:
 - **How to** — configure built-in adapters, connect a custom wrapper, and load results.
 
 World 1 uses an ascending spiral, World 2 uses a rising zigzag, and World 3
-uses forge terraces with copper lift rails and turning gears. Configure
+uses forge terraces with copper lift rails and turning gears. World 4 climbs
+a sweeping aurora ridge on mint-trimmed pentagonal platforms. Configure
 new world ranges in the board YAML and add their path, platform geometry,
 and palette to `board/src/worldThemes.js`. The same bot and replay controls
 follow the path for every world.
@@ -420,7 +434,9 @@ SECURITY.md            secret-handling policy
 boards/v1.yaml         the original ten-stage spine
 boards/v2.yaml         the twenty-stage board
 boards/v3.yaml         the original World 3 pilot board
-boards/v4.yaml         the current thirty-stage difficulty order
+boards/v4.yaml         the archived thirty-stage difficulty order
+boards/v5-pilot.yaml   the seven upper-level pilot tasks alongside Worlds 1 and 2
+boards/v5.yaml         the default four-world board (37 distinct tasks)
 stages/                stage definitions: workspace, oracle, controls
 engine/                orchestrator, oracles, sandbox, harness adapters, CLI
 engine/harness/        native adapters, command adapter, and controls

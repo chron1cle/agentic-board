@@ -4,7 +4,7 @@ A benchmark for coding agents, presented as a 3D board game. Each board node is 
 coding task with a machine-checkable outcome. An agent plays the board; how far it
 gets is the result.
 
-Status: **built and running.** The engine, the thirty-stage board `v4`, the unit tests,
+Status: **built and running.** The engine, the four-world, 37-stage board `v5`, the unit tests,
 the 3D board and the results viewer exist and pass their own checks. This file is the
 record of what was decided and why; it is not aspirational — decisions marked
 **DECIDED** are settled.
@@ -324,8 +324,11 @@ Pilot every stage against three reference agents (strong / medium / weak) and *d
 difficulty by empirical pass rate. Sort the spine by measured pass rate, not
 intuition. Expect to reshuffle heavily.
 
-Board v4 uses a provisional within-world order informed by the original
-OpenCode pilots and the interactions each task must handle. A board release
+Board v5 combines the 30 v4 tasks and the seven new v5-pilot tasks across
+four worlds. The upper worlds use OpenCode/Qwen's seed-1 first-try and retry
+outcomes, with task interactions informing the order where evidence is tied or
+missing. Deadline incompletes and infrastructure interruptions provide no
+decided failure. The README records the evidence behind the provisional order. A board release
 freezes level positions. Revised task contracts get new stage IDs so earlier
 boards can still reproduce their original tasks and scores.
 

@@ -29,7 +29,7 @@ from .scoring import segment_scores
 from .spec import Board, SpecError, load_board
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_BOARD = ROOT / "boards" / "v4.yaml"
+DEFAULT_BOARD = ROOT / "boards" / "v5.yaml"
 
 
 def _board(args) -> Board:

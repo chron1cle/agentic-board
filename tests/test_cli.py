@@ -25,9 +25,10 @@ class ValidateTest(unittest.TestCase):
     def test_the_shipped_board_validates(self):
         code, out = run_cli("validate")
         self.assertEqual(code, 0)
-        self.assertIn("30 stages", out)
+        self.assertIn("37 stages", out)
         self.assertIn("1-10  s009-tests-that-test", out)
         self.assertIn("2-10  s020-swap-relays", out)
+        self.assertIn("4-7  s042-station-recovery", out)
 
     def test_a_broken_board_is_exit_1(self):
         with tempfile.TemporaryDirectory() as tmp:

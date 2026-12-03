@@ -68,6 +68,14 @@ export default function Results({ index, current, onOpen, onReplay }) {
     })
   }, [index, sort, cohort])
 
+  const regions = new Map()
+  for (const run of runs) {
+    for (const stage of run.timeline || []) {
+      const region = regionOf(stage.region, stage.world)
+      regions.set(region.label, region)
+    }
+  }
+
   const click = (key) =>
     setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: -1 }))
 
@@ -148,9 +156,9 @@ export default function Results({ index, current, onOpen, onReplay }) {
       </table>
 
       <div className="legend">
-        {[...new Set(runs.flatMap((r) => (r.timeline || []).map((t) => t.region)))].map((region) => (
-          <span key={region}>
-            <i style={{ background: regionOf(region).color }} /> {regionOf(region).label}
+        {[...regions.values()].map((region) => (
+          <span key={region.label}>
+            <i style={{ background: region.color }} /> {region.label}
           </span>
         ))}
       </div>
